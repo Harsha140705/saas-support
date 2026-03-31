@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root { font-family: 'Inter', system-ui, sans-serif; }
+  body  { @apply bg-neutral-950 text-neutral-100 antialiased; }
+  ::-webkit-scrollbar       { @apply w-1.5 h-1.5; }
+  ::-webkit-scrollbar-track { @apply bg-transparent; }
+  ::-webkit-scrollbar-thumb { @apply bg-neutral-700 rounded-full; }
+}
+
+/* heat map cell */
+.heatmap-cell {
+  @apply rounded-sm transition-all duration-150 cursor-default;
+}
+.heatmap-cell:hover { @apply ring-1 ring-white/20 scale-110; }
+
+/* section enter */
+@keyframes section-in {
+  from { opacity:0; transform:translateY(10px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+.section-in { animation: section-in 220ms ease-out both; }
+
+/* recharts custom tooltip */
+.recharts-tooltip-wrapper .custom-tooltip {
+  @apply bg-neutral-900 border border-neutral-700/60 rounded-xl px-3 py-2 shadow-xl text-xs;
+}
+
+/* tab underline */
+.tab-active {
+  @apply border-b-2 border-primary-500 text-primary-300;
+}
+.tab-inactive {
+  @apply border-b-2 border-transparent text-neutral-500 hover:text-neutral-300;
+}

@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root { font-family: 'Inter', system-ui, sans-serif; }
+  body  { @apply bg-neutral-950 text-neutral-100 antialiased; }
+  ::-webkit-scrollbar       { @apply w-1.5 h-1.5; }
+  ::-webkit-scrollbar-track { @apply bg-transparent; }
+  ::-webkit-scrollbar-thumb { @apply bg-neutral-700 rounded-full; }
+}
+
+/* Chart tooltip  */
+.recharts-tooltip-wrapper .custom-tooltip {
+  @apply bg-neutral-900 border border-neutral-700/60 rounded-xl px-3 py-2 shadow-xl text-xs;
+}
+
+/* KPI card shimmer */
+@keyframes kpi-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.kpi-card { animation: kpi-enter 300ms ease-out both; }
+.kpi-card:nth-child(1) { animation-delay: 0ms; }
+.kpi-card:nth-child(2) { animation-delay: 60ms; }
+.kpi-card:nth-child(3) { animation-delay: 120ms; }
+.kpi-card:nth-child(4) { animation-delay: 180ms; }
+.kpi-card:nth-child(5) { animation-delay: 240ms; }
+
+/* Section animation  */
+.section-enter { animation: kpi-enter 250ms ease-out both; }

@@ -1,0 +1,48 @@
+{
+  "name": "saas-support",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"@saas/*\" dev",
+    "dev:shell": "pnpm --filter shell dev",
+    "dev:tickets": "pnpm --filter tickets dev",
+    "dev:dashboard": "pnpm --filter dashboard dev",
+    "dev:notifications": "pnpm --filter notifications dev",
+    "dev:analytics": "pnpm --filter analytics dev",
+    "dev:admin": "pnpm --filter admin dev",
+    "dev:backend": "pnpm --filter backend dev",
+    "build": "pnpm --filter './packages/*' build && pnpm --parallel --filter './apps/*' build",
+    "build:packages": "pnpm --filter './packages/*' build",
+    "build:apps": "pnpm --parallel --filter './apps/*' build",
+    "test": "pnpm --recursive test",
+    "test:coverage": "pnpm --recursive test:coverage",
+    "lint": "pnpm --recursive lint",
+    "lint:fix": "pnpm --recursive lint:fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\" --ignore-path .gitignore",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\" --ignore-path .gitignore",
+    "type-check": "pnpm --recursive type-check",
+    "clean": "pnpm --recursive clean && rimraf node_modules",
+    "prepare": "husky install"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "husky": "^9.0.11",
+    "lint-staged": "^15.2.2",
+    "prettier": "^3.2.5",
+    "rimraf": "^5.0.5",
+    "typescript": "^5.4.2"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,css,md}": [
+      "prettier --write"
+    ]
+  }
+}
