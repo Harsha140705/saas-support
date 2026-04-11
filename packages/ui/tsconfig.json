@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "emitDeclarationOnly": false,
+    "types": ["vite/client"],
+    "paths": {
+      "@support/types": ["../types/dist"],
+      "@support/types/*": ["../types/dist/*"],
+      "@support/utils": ["../utils/dist"],
+      "@support/utils/*": ["../utils/dist/*"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

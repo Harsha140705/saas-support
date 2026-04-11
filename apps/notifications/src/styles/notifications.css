@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root { font-family: 'Inter', system-ui, sans-serif; }
+  body  { @apply bg-neutral-950 text-neutral-100 antialiased; }
+  ::-webkit-scrollbar       { @apply w-1.5 h-1.5; }
+  ::-webkit-scrollbar-track { @apply bg-transparent; }
+  ::-webkit-scrollbar-thumb { @apply bg-neutral-700 rounded-full; }
+}
+
+/* Notification item enter animation */
+@keyframes notif-slide-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.notif-item { animation: notif-slide-in 180ms ease-out both; }
+
+/* Unread badge pulse */
+@keyframes badge-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.5; }
+}
+.badge-pulse { animation: badge-pulse 2s ease-in-out infinite; }

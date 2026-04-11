@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@support/config": ["../../packages/config"],
+      "@support/types": ["../../packages/types/src"],
+      "@support/utils": ["../../packages/utils/src"],
+      "@support/ui": ["../../packages/ui/src"],
+      "@support/hooks": ["../../packages/hooks/src"],
+      "@support/store": ["../../packages/store/src"]
+    },
+    "outDir": "dist",
+    "noEmit": true
+  },
+  "include": ["src", "vite.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}
