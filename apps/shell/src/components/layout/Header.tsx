@@ -15,6 +15,7 @@ const routeTitles: Record<string, string> = {
   '/notifications': 'Notifications',
   '/analytics':     'Analytics',
   '/admin':         'Administration',
+  '/portal':        'Customer Portal',
 };
 
 function getTitle(pathname: string): string {

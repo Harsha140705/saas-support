@@ -1,356 +1,284 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-
 import type { RootState } from '../store';
-import type {
-  ApiResponse,
-  PaginatedResponse,
-  User,
-  UserRole,
-  Team,
-  TeamCreateInput,
-  TeamUpdateInput,
-  SlaPolicy,
-  SlaCreateInput,
-  Tenant,
-  TenantSettings,
-  PaginationParams,
-} from '@support/types';
 
-// ─── Admin-specific types ──────────────────────────────────────────────────
-
-export interface InviteUserInput {
+export interface User {
+  id: string;
+  name: string;
   email: string;
-  role: UserRole;
-  teamIds?: string[];
+  role: string;
+  status: string;
+  avatar_url?: string;
+  tenant_id: string;
+  created_at: string;
+  last_login_at?: string;
+  mfa_enabled: boolean;
 }
-
-export interface UpdateUserInput {
-  name?: string;
-  role?: UserRole;
-  teamIds?: string[];
-  isActive?: boolean;
+export interface Team {
+  id: string;
+  name: string;
+  description?: string;
+  member_ids: string[];
+  lead_id?: string;
+  created_at: string;
 }
-
+export interface SlaPolicy {
+  id: string;
+  name: string;
+  priority: string;
+  description?: string;
+  first_response_hours: number;
+  resolution_hours: number;
+  is_default: boolean;
+  business_hours_only: boolean;
+  created_at: string;
+}
 export interface WebhookEndpoint {
   id: string;
-  tenantId: string;
   url: string;
+  description?: string;
   events: string[];
-  secret: string;
-  isActive: boolean;
-  lastDeliveredAt?: string;
-  failureCount: number;
-  createdAt: string;
-  updatedAt: string;
+  is_active: boolean;
+  secret?: string;
+  created_at: string;
+  last_triggered_at?: string;
 }
-
-export interface WebhookCreateInput {
-  url: string;
-  events: string[];
-}
-
-export interface WebhookDelivery {
+export interface AuditEvent {
   id: string;
-  webhookId: string;
-  event: string;
-  payload: Record<string, unknown>;
-  responseStatus?: number;
-  responseBody?: string;
-  attempt: number;
-  deliveredAt: string;
-  success: boolean;
-  durationMs: number;
+  actor_id: string;
+  actor_name: string;
+  actor_email: string;
+  action: string;
+  resource_type: string;
+  resource_id?: string;
+  resource_summary?: string;
+  ip_address?: string;
+  user_agent?: string;
+  changes?: Record<string, unknown>;
+  risk_level: string;
+  created_at: string;
 }
+export interface TenantSettings {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string;
+  status: string;
+  logo_url?: string;
+  primary_color?: string;
+  support_email?: string;
+  custom_domain?: string;
+  timezone: string;
+  max_agents: number;
+  trial_ends_at?: string;
+  stripe_customer_id?: string;
+  settings?: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+export interface SubscriptionInfo {
+  plan: string;
+  status: string;
+  stripe_customer_id?: string | null;
+  stripe_subscription_id?: string | null;
+  stripe_subscription_status?: string | null;
+  current_period_end?: string | null;
+  cancel_at_period_end: boolean;
+  trial_ends_at?: string | null;
+  stripe_configured: boolean;
+}
+export interface Block {
+  id: string;
+  name: string;
+  description?: string | null;
+  contact_email?: string | null;
+  manager_name?: string | null;
+  unit_count?: number | null;
+  floor_count?: number | null;
+  is_active: boolean;
+  tags: string[];
+  custom_fields: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+const apiBase =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
+  'http://localhost:8000';
 
 export const adminApi = createApi({
   reducerPath: 'adminApi',
   baseQuery: fetchBaseQuery({
-    baseUrl: (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api/v1',
+    baseUrl: `${apiBase}/api/v1/admin`,
     prepareHeaders: (headers, { getState }) => {
-      const state = getState() as RootState;
-      const token = state.auth.accessToken;
-      const tenantId = state.auth.tenantId;
-
-      if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
-      }
-      if (tenantId) {
-        headers.set('X-Tenant-ID', tenantId);
-      }
+      const s = getState() as RootState;
+      if (s.auth.accessToken) headers.set('Authorization', `Bearer ${s.auth.accessToken}`);
+      if (s.auth.tenantId) headers.set('X-Tenant-ID', s.auth.tenantId);
       return headers;
     },
   }),
-  tagTypes: ['User', 'Team', 'SlaPolicy', 'TenantSettings', 'Webhook', 'WebhookDelivery'],
-  endpoints: (builder) => ({
-    // ─── Users ────────────────────────────────────────────────────
-    getUsers: builder.query<
-      PaginatedResponse<User>,
-      PaginationParams & { tenantId: string; role?: UserRole; search?: string; isActive?: boolean }
-    >({
-      query: ({ tenantId, page = 1, pageSize = 25, role, search, isActive }) => ({
-        url: '/admin/users',
-        params: { tenant_id: tenantId, page, page_size: pageSize, role, search, is_active: isActive },
-      }),
-      providesTags: (result) =>
-        result
-          ? [...result.data.map(({ id }) => ({ type: 'User' as const, id })), { type: 'User', id: 'LIST' }]
-          : [{ type: 'User', id: 'LIST' }],
+  tagTypes: ['User', 'Team', 'SLA', 'Webhook', 'Audit', 'Tenant', 'Billing', 'Blocks'],
+  endpoints: (b) => ({
+    listUsers: b.query<{ data: User[] }, { page?: number; role?: string; status?: string; search?: string }>({
+      query: (p) => ({ url: '/users', params: p }),
+      providesTags: [{ type: 'User', id: 'LIST' }],
     }),
-
-    inviteUser: builder.mutation<
-      ApiResponse<{ invited: boolean; user: User }>,
-      InviteUserInput & { tenantId: string }
-    >({
-      query: ({ tenantId, ...body }) => ({
-        url: '/admin/users/invite',
-        method: 'POST',
-        body: { ...body, tenant_id: tenantId },
-      }),
+    inviteUser: b.mutation<{ data: User }, { email: string; name: string; role: string }>({
+      query: (body) => ({ url: '/users/invite', method: 'POST', body }),
       invalidatesTags: [{ type: 'User', id: 'LIST' }],
     }),
-
-    updateUser: builder.mutation<
-      ApiResponse<User>,
-      { userId: string; data: UpdateUserInput; tenantId: string }
-    >({
-      query: ({ userId, data, tenantId }) => ({
-        url: `/admin/users/${userId}`,
-        method: 'PATCH',
-        body: data,
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { userId }) => [
-        { type: 'User', id: userId },
-        { type: 'User', id: 'LIST' },
-      ],
+    updateUser: b.mutation<{ data: User }, { id: string; role?: string; status?: string }>({
+      query: ({ id, ...body }) => ({ url: `/users/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'User', id: 'LIST' }],
     }),
-
-    deactivateUser: builder.mutation<ApiResponse<User>, { userId: string; tenantId: string }>({
-      query: ({ userId, tenantId }) => ({
-        url: `/admin/users/${userId}/deactivate`,
-        method: 'POST',
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { userId }) => [{ type: 'User', id: userId }, { type: 'User', id: 'LIST' }],
+    deleteUser: b.mutation<void, string>({
+      query: (id) => ({ url: `/users/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'User', id: 'LIST' }],
     }),
-
-    // ─── Teams ────────────────────────────────────────────────────
-    getTeams: builder.query<ApiResponse<Team[]>, { tenantId: string }>({
-      query: ({ tenantId }) => ({
-        url: '/admin/teams',
-        params: { tenant_id: tenantId },
-      }),
-      providesTags: (result) =>
-        result
-          ? [...result.data.map(({ id }) => ({ type: 'Team' as const, id })), { type: 'Team', id: 'LIST' }]
-          : [{ type: 'Team', id: 'LIST' }],
+    listTeams: b.query<{ data: Team[] }, void>({
+      query: () => '/teams',
+      providesTags: [{ type: 'Team', id: 'LIST' }],
     }),
-
-    createTeam: builder.mutation<ApiResponse<Team>, TeamCreateInput & { tenantId: string }>({
-      query: ({ tenantId, ...body }) => ({
-        url: '/admin/teams',
-        method: 'POST',
-        body: { ...body, tenant_id: tenantId },
-      }),
+    createTeam: b.mutation<{ data: Team }, { name: string; description?: string; lead_id?: string; member_ids?: string[] }>({
+      query: (body) => ({ url: '/teams', method: 'POST', body }),
       invalidatesTags: [{ type: 'Team', id: 'LIST' }],
     }),
-
-    updateTeam: builder.mutation<
-      ApiResponse<Team>,
-      { teamId: string; data: TeamUpdateInput; tenantId: string }
-    >({
-      query: ({ teamId, data, tenantId }) => ({
-        url: `/admin/teams/${teamId}`,
-        method: 'PATCH',
-        body: data,
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { teamId }) => [{ type: 'Team', id: teamId }, { type: 'Team', id: 'LIST' }],
+    updateTeam: b.mutation<{ data: Team }, { id: string; name?: string; description?: string; lead_id?: string; member_ids?: string[] }>({
+      query: ({ id, ...body }) => ({ url: `/teams/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'Team', id: 'LIST' }],
     }),
-
-    deleteTeam: builder.mutation<ApiResponse<null>, { teamId: string; tenantId: string }>({
-      query: ({ teamId, tenantId }) => ({
-        url: `/admin/teams/${teamId}`,
-        method: 'DELETE',
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { teamId }) => [{ type: 'Team', id: teamId }, { type: 'Team', id: 'LIST' }],
+    deleteTeam: b.mutation<void, string>({
+      query: (id) => ({ url: `/teams/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'Team', id: 'LIST' }],
     }),
-
-    addTeamMember: builder.mutation<
-      ApiResponse<Team>,
-      { teamId: string; userId: string; tenantId: string }
-    >({
-      query: ({ teamId, userId, tenantId }) => ({
-        url: `/admin/teams/${teamId}/members`,
-        method: 'POST',
-        body: { user_id: userId, tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { teamId }) => [{ type: 'Team', id: teamId }],
+    listSla: b.query<{ data: SlaPolicy[] }, void>({
+      query: () => '/sla-policies',
+      providesTags: [{ type: 'SLA', id: 'LIST' }],
     }),
-
-    removeTeamMember: builder.mutation<
-      ApiResponse<Team>,
-      { teamId: string; userId: string; tenantId: string }
-    >({
-      query: ({ teamId, userId, tenantId }) => ({
-        url: `/admin/teams/${teamId}/members/${userId}`,
-        method: 'DELETE',
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { teamId }) => [{ type: 'Team', id: teamId }],
+    createSla: b.mutation<{ data: SlaPolicy }, Omit<SlaPolicy, 'id' | 'created_at'>>({
+      query: (body) => ({ url: '/sla-policies', method: 'POST', body }),
+      invalidatesTags: [{ type: 'SLA', id: 'LIST' }],
     }),
-
-    // ─── SLA Policies ─────────────────────────────────────────────
-    getSlaPolicies: builder.query<ApiResponse<SlaPolicy[]>, { tenantId: string }>({
-      query: ({ tenantId }) => ({
-        url: '/admin/sla-policies',
-        params: { tenant_id: tenantId },
-      }),
-      providesTags: (result) =>
-        result
-          ? [...result.data.map(({ id }) => ({ type: 'SlaPolicy' as const, id })), { type: 'SlaPolicy', id: 'LIST' }]
-          : [{ type: 'SlaPolicy', id: 'LIST' }],
+    updateSla: b.mutation<{ data: SlaPolicy }, { id: string } & Partial<SlaPolicy>>({
+      query: ({ id, ...body }) => ({ url: `/sla-policies/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'SLA', id: 'LIST' }],
     }),
-
-    createSlaPolicy: builder.mutation<ApiResponse<SlaPolicy>, SlaCreateInput & { tenantId: string }>({
-      query: ({ tenantId, ...body }) => ({
-        url: '/admin/sla-policies',
-        method: 'POST',
-        body: { ...body, tenant_id: tenantId },
-      }),
-      invalidatesTags: [{ type: 'SlaPolicy', id: 'LIST' }],
+    deleteSla: b.mutation<void, string>({
+      query: (id) => ({ url: `/sla-policies/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'SLA', id: 'LIST' }],
     }),
-
-    updateSlaPolicy: builder.mutation<
-      ApiResponse<SlaPolicy>,
-      { policyId: string; data: Partial<SlaCreateInput>; tenantId: string }
-    >({
-      query: ({ policyId, data, tenantId }) => ({
-        url: `/admin/sla-policies/${policyId}`,
-        method: 'PATCH',
-        body: data,
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { policyId }) => [{ type: 'SlaPolicy', id: policyId }, { type: 'SlaPolicy', id: 'LIST' }],
-    }),
-
-    deleteSlaPolicy: builder.mutation<ApiResponse<null>, { policyId: string; tenantId: string }>({
-      query: ({ policyId, tenantId }) => ({
-        url: `/admin/sla-policies/${policyId}`,
-        method: 'DELETE',
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { policyId }) => [{ type: 'SlaPolicy', id: policyId }, { type: 'SlaPolicy', id: 'LIST' }],
-    }),
-
-    // ─── Tenant Settings ──────────────────────────────────────────
-    getTenantSettings: builder.query<ApiResponse<Tenant>, { tenantId: string }>({
-      query: ({ tenantId }) => ({
-        url: `/admin/settings`,
-        params: { tenant_id: tenantId },
-      }),
-      providesTags: [{ type: 'TenantSettings', id: 'SETTINGS' }],
-    }),
-
-    updateTenantSettings: builder.mutation<
-      ApiResponse<Tenant>,
-      { data: Partial<TenantSettings>; tenantId: string }
-    >({
-      query: ({ data, tenantId }) => ({
-        url: '/admin/settings',
-        method: 'PATCH',
-        body: { ...data, tenant_id: tenantId },
-      }),
-      invalidatesTags: [{ type: 'TenantSettings', id: 'SETTINGS' }],
-    }),
-
-    // ─── Webhooks ─────────────────────────────────────────────────
-    getWebhooks: builder.query<ApiResponse<WebhookEndpoint[]>, { tenantId: string }>({
-      query: ({ tenantId }) => ({
-        url: '/admin/webhooks',
-        params: { tenant_id: tenantId },
-      }),
+    listWebhooks: b.query<{ data: WebhookEndpoint[] }, void>({
+      query: () => '/webhooks',
       providesTags: [{ type: 'Webhook', id: 'LIST' }],
     }),
-
-    createWebhook: builder.mutation<ApiResponse<WebhookEndpoint>, WebhookCreateInput & { tenantId: string }>({
-      query: ({ tenantId, ...body }) => ({
-        url: '/admin/webhooks',
-        method: 'POST',
-        body: { ...body, tenant_id: tenantId },
-      }),
+    createWebhook: b.mutation<{ data: WebhookEndpoint }, { url: string; events: string[]; description?: string }>({
+      query: (body) => ({ url: '/webhooks', method: 'POST', body }),
       invalidatesTags: [{ type: 'Webhook', id: 'LIST' }],
     }),
-
-    updateWebhook: builder.mutation<
-      ApiResponse<WebhookEndpoint>,
-      { webhookId: string; data: Partial<WebhookCreateInput>; tenantId: string }
-    >({
-      query: ({ webhookId, data, tenantId }) => ({
-        url: `/admin/webhooks/${webhookId}`,
-        method: 'PATCH',
-        body: data,
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { webhookId }) => [{ type: 'Webhook', id: webhookId }, { type: 'Webhook', id: 'LIST' }],
+    toggleWebhook: b.mutation<{ data: WebhookEndpoint }, { id: string; is_active: boolean }>({
+      query: ({ id, ...body }) => ({ url: `/webhooks/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'Webhook', id: 'LIST' }],
     }),
-
-    deleteWebhook: builder.mutation<ApiResponse<null>, { webhookId: string; tenantId: string }>({
-      query: ({ webhookId, tenantId }) => ({
-        url: `/admin/webhooks/${webhookId}`,
-        method: 'DELETE',
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { webhookId }) => [{ type: 'Webhook', id: webhookId }, { type: 'Webhook', id: 'LIST' }],
+    deleteWebhook: b.mutation<void, string>({
+      query: (id) => ({ url: `/webhooks/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'Webhook', id: 'LIST' }],
     }),
-
-    getWebhookDeliveries: builder.query<
-      ApiResponse<WebhookDelivery[]>,
-      { webhookId: string; tenantId: string; limit?: number }
-    >({
-      query: ({ webhookId, tenantId, limit = 50 }) => ({
-        url: `/admin/webhooks/${webhookId}/deliveries`,
-        params: { tenant_id: tenantId, limit },
-      }),
-      providesTags: (_result, _error, { webhookId }) => [{ type: 'WebhookDelivery', id: webhookId }],
+    testWebhook: b.mutation<{ success: boolean }, string>({
+      query: (id) => ({ url: `/webhooks/${id}/test`, method: 'POST' }),
     }),
-
-    retryWebhookDelivery: builder.mutation<
-      ApiResponse<WebhookDelivery>,
-      { webhookId: string; deliveryId: string; tenantId: string }
+    listAudit: b.query<
+      { data: AuditEvent[]; pagination: Record<string, number> },
+      { page?: number; resource_type?: string; risk_level?: string; from?: string; to?: string }
     >({
-      query: ({ webhookId, deliveryId, tenantId }) => ({
-        url: `/admin/webhooks/${webhookId}/deliveries/${deliveryId}/retry`,
-        method: 'POST',
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { webhookId }) => [{ type: 'WebhookDelivery', id: webhookId }],
+      query: (p) => ({ url: '/audit-log', params: p }),
+      providesTags: [{ type: 'Audit', id: 'LIST' }],
+    }),
+    getTenant: b.query<{ data: TenantSettings }, void>({
+      query: () => '/settings',
+      providesTags: ['Tenant'],
+    }),
+    updateTenant: b.mutation<{ data: TenantSettings }, Partial<TenantSettings>>({
+      query: (body) => ({ url: '/settings', method: 'PATCH', body }),
+      invalidatesTags: ['Tenant'],
+    }),
+    getSubscription: b.query<{ data: SubscriptionInfo }, void>({
+      query: () => '/billing/subscription',
+      providesTags: ['Billing'],
+    }),
+    createCheckoutSession: b.mutation<{ data: { url: string } }, { plan: string }>({
+      query: (body) => ({ url: '/billing/checkout', method: 'POST', body }),
+      invalidatesTags: ['Billing', 'Tenant'],
+    }),
+    createPortalSession: b.mutation<{ data: { url: string } }, void>({
+      query: () => ({ url: '/billing/portal', method: 'POST' }),
+    }),
+    listBlocks: b.query<{ data: Block[] }, void>({
+      query: () => '/blocks',
+      providesTags: [{ type: 'Blocks', id: 'LIST' }],
+    }),
+    createBlock: b.mutation<{ data: Block }, Partial<Block>>({
+      query: (body) => ({ url: '/blocks', method: 'POST', body }),
+      invalidatesTags: [{ type: 'Blocks', id: 'LIST' }],
+    }),
+    bulkCreateBlocks: b.mutation<{ data: { created: number; blocks: Block[] } }, { blocks: Partial<Block>[] }>({
+      query: (body) => ({ url: '/blocks/bulk', method: 'POST', body }),
+      invalidatesTags: [{ type: 'Blocks', id: 'LIST' }],
+    }),
+    updateBlock: b.mutation<{ data: Block }, { id: string } & Partial<Block>>({
+      query: ({ id, ...body }) => ({ url: `/blocks/${id}`, method: 'PATCH', body }),
+      invalidatesTags: [{ type: 'Blocks', id: 'LIST' }],
+    }),
+    deleteBlock: b.mutation<{ data: { deleted: number } }, string>({
+      query: (id) => ({ url: `/blocks/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'Blocks', id: 'LIST' }],
     }),
   }),
 });
 
 export const {
-  useGetUsersQuery,
+  useListUsersQuery,
   useInviteUserMutation,
   useUpdateUserMutation,
-  useDeactivateUserMutation,
-  useGetTeamsQuery,
+  useDeleteUserMutation,
+  useListTeamsQuery,
   useCreateTeamMutation,
   useUpdateTeamMutation,
   useDeleteTeamMutation,
-  useAddTeamMemberMutation,
-  useRemoveTeamMemberMutation,
-  useGetSlaPoliciesQuery,
-  useCreateSlaPolicyMutation,
-  useUpdateSlaPolicyMutation,
-  useDeleteSlaPolicyMutation,
-  useGetTenantSettingsQuery,
-  useUpdateTenantSettingsMutation,
-  useGetWebhooksQuery,
+  useListSlaQuery,
+  useCreateSlaMutation,
+  useUpdateSlaMutation,
+  useDeleteSlaMutation,
+  useListWebhooksQuery,
   useCreateWebhookMutation,
-  useUpdateWebhookMutation,
+  useToggleWebhookMutation,
   useDeleteWebhookMutation,
-  useGetWebhookDeliveriesQuery,
-  useRetryWebhookDeliveryMutation,
+  useTestWebhookMutation,
+  useListAuditQuery,
+  useGetTenantQuery,
+  useUpdateTenantMutation,
+  useGetSubscriptionQuery,
+  useCreateCheckoutSessionMutation,
+  useCreatePortalSessionMutation,
+  useListBlocksQuery,
+  useCreateBlockMutation,
+  useBulkCreateBlocksMutation,
+  useUpdateBlockMutation,
+  useDeleteBlockMutation,
 } = adminApi;
+
+export const WEBHOOK_EVENTS = [
+  'ticket.created',
+  'ticket.updated',
+  'ticket.assigned',
+  'ticket.status_changed',
+  'ticket.resolved',
+  'ticket.closed',
+  'ticket.reopened',
+  'ticket.deleted',
+  'comment.created',
+  'comment.updated',
+  'sla.first_response_breached',
+  'sla.resolution_breached',
+  'csat.received',
+  'user.created',
+  'user.updated',
+];

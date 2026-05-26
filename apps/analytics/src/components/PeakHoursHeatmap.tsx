@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { PeakHour } from '../api/analyticsApi';
+import type { PeakHour } from '@support/store';
 import { Card } from '../components/shared';
 
 const DAYS  = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

@@ -7,7 +7,7 @@ import {
   useMarkAllReadMutation,
   useDeleteNotificationMutation,
   type Notification,
-} from '../api/notificationsApi';
+} from '@support/store';
 import { formatDistanceToNow } from '@support/utils';
 
 // ── Notification type meta ────────────────────────────────────────────────────

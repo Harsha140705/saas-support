@@ -12,7 +12,7 @@ import {
   useGetSummaryQuery, useGetVolumeQuery, useGetResponseTimeQuery,
   useGetSlaComplianceQuery, useGetCsatQuery, useGetCategoriesQuery,
   useGetAgentPerfQuery,
-} from '../api/analyticsApi';
+} from '@support/store';
 import { KpiCard, ChartCard, SlaGauge, ChartTooltip } from '../components/shared';
 
 // ── Colour palette ───────────────────────────────────────────────────────────

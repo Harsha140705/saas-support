@@ -83,12 +83,15 @@ def create_app() -> FastAPI:
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         logger.exception("Unhandled exception for %s %s", request.method, request.url)
+        error_message = (
+            str(exc) if settings.ENVIRONMENT == "development" else "An internal server error occurred."
+        )
         return JSONResponse(
             status_code=500,
             content={
                 "success": False,
                 "message": "An internal server error occurred.",
-                "errors": [{"code": "INTERNAL_ERROR", "message": str(exc)}],
+                "errors": [{"code": "INTERNAL_ERROR", "message": error_message}],
             },
         )
 

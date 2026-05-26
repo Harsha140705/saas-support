@@ -61,8 +61,9 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     { label: 'Dashboard',     path: '/dashboard',     icon: <DashboardIcon /> },
     { label: 'Tickets',       path: '/tickets',       icon: <TicketIcon /> },
     { label: 'Notifications', path: '/notifications', icon: <NotifIcon />, badge: 'unread' },
-    { label: 'Analytics',     path: '/analytics',     icon: <AnalyticsIcon />, roles: ['agent', 'supervisor', 'admin', 'super_admin'] },
+    { label: 'Analytics',     path: '/analytics',     icon: <AnalyticsIcon />, roles: ['supervisor', 'admin', 'super_admin'] },
     { label: 'Admin',         path: '/admin',         icon: <AdminIcon />, roles: ['admin', 'super_admin'] },
+    { label: 'My Tickets',    path: '/portal',        icon: <TicketIcon />, roles: ['customer'] },
   ];
 
   const visibleItems = navItems.filter(

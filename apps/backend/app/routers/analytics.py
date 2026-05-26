@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from typing import Optional
 
+import csv
+import io
 from fastapi import APIRouter, Depends, Query, BackgroundTasks
+from fastapi.responses import Response
 import asyncio
 from datetime import datetime
 
@@ -193,23 +196,38 @@ async def start_export(body: dict, tenant: CurrentTenant, current_user: CurrentU
     await export_job.insert()
 
     async def _generate_csv(job_id: str, tenant_id: str):
+        from app.models.ticket import Ticket
+
         job = await AnalyticsExport.get(job_id)
-        if not job: return
+        if not job:
+            return
         job.status = "processing"
         await job.save()
-        
+
         try:
-            # Simulate heavy CSV export work
-            await asyncio.sleep(3)
-            # Simulated file URL
-            job.download_url = f"https://storage.mock.com/exports/{tenant_id}/{job_id}.csv"
+            tickets = await Ticket.find(Ticket.tenant_id == job.tenant_id).to_list()
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(["id", "number", "subject", "status", "priority", "created_at", "updated_at"])
+            for t in tickets:
+                writer.writerow([
+                    str(t.id),
+                    t.number,
+                    t.subject,
+                    t.status.value if hasattr(t.status, "value") else t.status,
+                    t.priority.value if hasattr(t.priority, "value") else t.priority,
+                    t.created_at.isoformat(),
+                    t.updated_at.isoformat(),
+                ])
+            job.csv_content = buf.getvalue()
+            job.download_url = f"/api/v1/analytics/export/{job_id}/download"
             job.status = "done"
             job.completed_at = datetime.utcnow()
         except Exception as e:
             job.status = "failed"
             job.error_message = str(e)
             job.completed_at = datetime.utcnow()
-            
+
         await job.save()
         
     background_tasks.add_task(_generate_csv, str(export_job.id), str(tenant.id))
@@ -230,8 +248,23 @@ async def get_export_status(job_id: str, tenant: CurrentTenant) -> dict:
         return ok({"job_id": job_id, "status": "not_found", "download_url": None})
         
     return ok({
-        "job_id": job_id, 
-        "status": job.status, 
+        "job_id": job_id,
+        "status": job.status,
         "download_url": job.download_url,
-        "error_message": job.error_message
+        "error_message": job.error_message,
     })
+
+
+@router.get("/export/{job_id}/download")
+async def download_export(job_id: str, tenant: CurrentTenant) -> Response:
+    from app.models.analytics_export import AnalyticsExport
+
+    job = await AnalyticsExport.get(job_id)
+    if not job or str(job.tenant_id) != str(tenant.id) or job.status != "done" or not job.csv_content:
+        return Response(status_code=404, content="Export not found or not ready")
+
+    return Response(
+        content=job.csv_content,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="analytics-export-{job_id}.csv"'},
+    )

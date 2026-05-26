@@ -3,7 +3,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { clsx } from 'clsx';
-import { useCreateTicketMutation } from '../api/ticketsApi';
+import { useCreateTicketMutation } from '@support/store';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { TicketPriority } from '@support/types';
 

@@ -18,7 +18,7 @@
     "build": "pnpm --filter \"@support/*\" build && pnpm --filter \"@saas/*\" build",
     "build:packages": "pnpm --filter \"@support/*\" build",
     "build:apps": "pnpm --filter \"@saas/*\" build",
-    "test": "pnpm --recursive test",
+    "test": "pnpm --recursive --if-present test",
     "test:coverage": "pnpm --recursive test:coverage",
     "lint": "pnpm --recursive lint",
     "lint:fix": "pnpm --recursive lint:fix",

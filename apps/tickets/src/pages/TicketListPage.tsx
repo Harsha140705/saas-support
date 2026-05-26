@@ -5,7 +5,7 @@ import { clsx } from 'clsx';
 import {
   useListTicketsQuery,
   useBulkActionMutation,
-} from '../api/ticketsApi';
+} from '@support/store';
 import { StatusChip, PriorityBadge, SlaIndicator, TicketRowSkeleton, EmptyState, Avatar } from '../components/shared';
 import { useDebounce } from '@support/hooks';
 import { formatDistanceToNow } from '@support/utils';

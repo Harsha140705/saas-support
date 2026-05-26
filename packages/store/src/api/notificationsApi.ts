@@ -1,145 +1,72 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-
 import type { RootState } from '../store';
-import type {
-  ApiResponse,
-  PaginatedResponse,
-  Notification,
-  NotificationSummary,
-  NotificationUpdateInput,
-  MarkAllReadInput,
-  PaginationParams,
-  NotificationPreferences,
-} from '@support/types';
+
+export interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  ticket_id?: string;
+  ticket_number?: string;
+  created_at: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface NotifListResponse {
+  data: Notification[];
+  pagination: {
+    page: number;
+    page_size: number;
+    total_items: number;
+    total_pages: number;
+    has_next_page: boolean;
+    has_prev_page: boolean;
+  };
+}
+
+const apiBase =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
+  'http://localhost:8000';
 
 export const notificationsApi = createApi({
   reducerPath: 'notificationsApi',
   baseQuery: fetchBaseQuery({
-    baseUrl: (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api/v1',
+    baseUrl: `${apiBase}/api/v1`,
     prepareHeaders: (headers, { getState }) => {
-      const state = getState() as RootState;
-      const token = state.auth.accessToken;
-      const tenantId = state.auth.tenantId;
-
-      if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
-      }
-      if (tenantId) {
-        headers.set('X-Tenant-ID', tenantId);
-      }
+      const s = getState() as RootState;
+      if (s.auth.accessToken) headers.set('Authorization', `Bearer ${s.auth.accessToken}`);
+      if (s.auth.tenantId) headers.set('X-Tenant-ID', s.auth.tenantId);
       return headers;
     },
   }),
-  tagTypes: ['Notification', 'NotificationSummary', 'NotificationPrefs'],
-  endpoints: (builder) => ({
-    // ─── Get paginated notifications ──────────────────────────────
-    getNotifications: builder.query<
-      PaginatedResponse<Notification>,
-      PaginationParams & { tenantId: string; unreadOnly?: boolean }
-    >({
-      query: ({ tenantId, page = 1, pageSize = 20, unreadOnly }) => ({
-        url: '/notifications',
-        params: {
-          tenant_id: tenantId,
-          page,
-          page_size: pageSize,
-          unread_only: unreadOnly,
-        },
-      }),
-      providesTags: (result) =>
-        result
-          ? [
-              ...result.data.map(({ id }) => ({ type: 'Notification' as const, id })),
-              { type: 'Notification', id: 'LIST' },
-            ]
+  tagTypes: ['Notification'],
+  endpoints: (b) => ({
+    listNotifications: b.query<NotifListResponse, { page?: number; is_read?: boolean; type?: string }>({
+      query: (params) => ({ url: '/notifications', params }),
+      providesTags: (r) =>
+        r
+          ? [...r.data.map(({ id }) => ({ type: 'Notification' as const, id })), { type: 'Notification', id: 'LIST' }]
           : [{ type: 'Notification', id: 'LIST' }],
     }),
-
-    // ─── Get unread count summary ─────────────────────────────────
-    getNotificationSummary: builder.query<ApiResponse<NotificationSummary>, { tenantId: string }>({
-      query: ({ tenantId }) => ({
-        url: '/notifications/summary',
-        params: { tenant_id: tenantId },
-      }),
-      providesTags: [{ type: 'NotificationSummary', id: 'SUMMARY' }],
+    markRead: b.mutation<void, string>({
+      query: (id) => ({ url: `/notifications/${id}/read`, method: 'POST' }),
+      invalidatesTags: (_r, _e, id) => [{ type: 'Notification', id }, { type: 'Notification', id: 'LIST' }],
     }),
-
-    // ─── Mark single notification as read ────────────────────────
-    markNotificationRead: builder.mutation<
-      ApiResponse<Notification>,
-      { id: string; data: NotificationUpdateInput; tenantId: string }
-    >({
-      query: ({ id, data, tenantId }) => ({
-        url: `/notifications/${id}`,
-        method: 'PATCH',
-        body: data,
-        params: { tenant_id: tenantId },
-      }),
-      invalidatesTags: (_result, _error, { id }) => [
-        { type: 'Notification', id },
-        { type: 'NotificationSummary', id: 'SUMMARY' },
-      ],
-    }),
-
-    // ─── Mark all notifications as read ──────────────────────────
-    markAllRead: builder.mutation<ApiResponse<{ count: number }>, MarkAllReadInput>({
-      query: (body) => ({
-        url: '/notifications/mark-all-read',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: [
-        { type: 'Notification', id: 'LIST' },
-        { type: 'NotificationSummary', id: 'SUMMARY' },
-      ],
-    }),
-
-    // ─── Delete / clear read notifications ───────────────────────
-    clearReadNotifications: builder.mutation<
-      ApiResponse<{ count: number }>,
-      { tenantId: string }
-    >({
-      query: ({ tenantId }) => ({
-        url: '/notifications/clear-read',
-        method: 'DELETE',
-        params: { tenant_id: tenantId },
-      }),
+    markAllRead: b.mutation<void, void>({
+      query: () => ({ url: '/notifications/read-all', method: 'POST' }),
       invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
     }),
-
-    // ─── Get notification preferences ─────────────────────────────
-    getNotificationPreferences: builder.query<
-      ApiResponse<NotificationPreferences>,
-      { tenantId: string }
-    >({
-      query: ({ tenantId }) => ({
-        url: '/notifications/preferences',
-        params: { tenant_id: tenantId },
-      }),
-      providesTags: [{ type: 'NotificationPrefs', id: 'PREFS' }],
-    }),
-
-    // ─── Update notification preferences ──────────────────────────
-    updateNotificationPreferences: builder.mutation<
-      ApiResponse<NotificationPreferences>,
-      { data: Partial<NotificationPreferences>; tenantId: string }
-    >({
-      query: ({ data, tenantId }) => ({
-        url: '/notifications/preferences',
-        method: 'PUT',
-        body: { ...data, tenant_id: tenantId },
-      }),
-      invalidatesTags: [{ type: 'NotificationPrefs', id: 'PREFS' }],
+    deleteNotification: b.mutation<void, string>({
+      query: (id) => ({ url: `/notifications/${id}`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
     }),
   }),
 });
 
 export const {
-  useGetNotificationsQuery,
-  useGetNotificationSummaryQuery,
-  useMarkNotificationReadMutation,
+  useListNotificationsQuery,
+  useMarkReadMutation,
   useMarkAllReadMutation,
-  useClearReadNotificationsMutation,
-  useGetNotificationPreferencesQuery,
-  useUpdateNotificationPreferencesMutation,
+  useDeleteNotificationMutation,
 } = notificationsApi;

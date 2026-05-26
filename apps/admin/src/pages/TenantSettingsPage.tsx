@@ -5,7 +5,7 @@ import { z } from 'zod';
 import {
   useGetTenantQuery, useUpdateTenantMutation,
   useGetSubscriptionQuery, useCreateCheckoutSessionMutation, useCreatePortalSessionMutation,
-} from '../api/adminApi';
+} from '@support/store';
 import { Field, Btn, PageHeader, useToast } from '../components/shared';
 import { clsx } from 'clsx';
 import {

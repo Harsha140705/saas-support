@@ -4,7 +4,7 @@ import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer, Tooltip,
 } from 'recharts';
 import { Card, exportCsv, ExportBtn } from '../components/shared';
-import type { AgentPerf } from '../api/analyticsApi';
+import type { AgentPerf } from '@support/store';
 
 function fmtH(h: number) { return h < 1 ? `${Math.round(h * 60)}m` : `${h.toFixed(1)}h`; }
 function pct(r: number)   { return `${Math.round(r * 100)}%`; }

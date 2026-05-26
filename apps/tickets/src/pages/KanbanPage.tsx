@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { clsx } from 'clsx';
-import { useListTicketsQuery, useChangeStatusMutation } from '../api/ticketsApi';
+import { useListTicketsQuery, useChangeStatusMutation } from '@support/store';
 import { StatusChip, PriorityBadge, SlaIndicator, Avatar, EmptyState } from '../components/shared';
 import { TicketStatus } from '@support/types';
 import type { Ticket } from '@support/types';

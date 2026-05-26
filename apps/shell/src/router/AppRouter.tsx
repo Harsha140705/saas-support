@@ -8,6 +8,7 @@ import RegisterPage from '../pages/auth/RegisterPage';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 import MfaVerifyPage from '../pages/auth/MfaVerifyPage';
+import VerifyEmailPage from '../pages/auth/VerifyEmailPage';
 
 // MFE remote loaders
 import {
@@ -29,6 +30,7 @@ export function AppRouter() {
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="mfa"            element={<MfaVerifyPage />} />
+        <Route path="verify-email"   element={<VerifyEmailPage />} />
       </Route>
 
       {/* ── App routes (protected) ──────────────────────────────────────── */}

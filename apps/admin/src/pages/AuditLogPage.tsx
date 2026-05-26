@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useListAuditQuery } from '../api/adminApi';
-import type { AuditEvent } from '../api/adminApi';
+import { useListAuditQuery } from '@support/store';
+import type { AuditEvent } from '@support/store';
 import { EmptyState, RiskBadge, Btn, PageHeader, Drawer } from '../components/shared';
 import { formatRelative } from '@support/utils';
 import { clsx } from 'clsx';

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useGetTicketsQuery } from '@support/store';
+import { useListTicketsQuery } from '@support/store';
+import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@support/store';
 import { formatDistanceToNow } from '@support/utils';
@@ -9,21 +10,15 @@ import { CreateTicketModal } from '../components/CreateTicketModal';
 
 export function CustomerTicketsPage() {
   const tenantId = useSelector((state: RootState) => state.auth.tenantId);
-  const page = 1;
   const [search, setSearch] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  const { data, isLoading } = useGetTicketsQuery(
-    { tenantId: tenantId!, page, pageSize: 20 },
+  const { data, isLoading } = useListTicketsQuery(
+    { page: 1, page_size: 20, q: search || undefined },
     { skip: !tenantId }
   );
 
-  const tickets = data?.data || [];
-  
-  // Basic filtering for demo purposes since `search` isn't fully wired up in the query above
-  const filteredTickets = tickets.filter(t => 
-    search ? t.subject.toLowerCase().includes(search.toLowerCase()) : true
-  );
+  const filteredTickets = data?.data || [];
 
   return (
     <div className="flex-1 flex flex-col p-8 overflow-hidden bg-neutral-950 font-sans text-neutral-200">
@@ -93,14 +88,19 @@ export function CustomerTicketsPage() {
               </tr>
             ) : (
               filteredTickets.map((t) => (
-                <tr key={t.id} className="border-b border-neutral-800/60 hover:bg-neutral-800/30 transition group cursor-pointer">
+                <tr key={t.id} className="border-b border-neutral-800/60 hover:bg-neutral-800/30 transition group">
                   <td className="py-4 px-6">
                     <span className="text-xs font-mono text-neutral-500 group-hover:text-primary-400 transition-colors">
                       {t.number ? `#${t.number}` : t.id.substring(0,6)}
                     </span>
                   </td>
                   <td className="py-4 px-6">
-                    <p className="font-medium text-sm text-neutral-200 group-hover:text-white transition-colors line-clamp-1">{t.subject}</p>
+                    <Link
+                      to={`/portal/tickets/${t.id}`}
+                      className="font-medium text-sm text-neutral-200 group-hover:text-white transition-colors line-clamp-1 hover:text-primary-400"
+                    >
+                      {t.subject}
+                    </Link>
                   </td>
                   <td className="py-4 px-6">
                     <span className={clsx(

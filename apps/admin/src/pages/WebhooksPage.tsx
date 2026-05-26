@@ -6,8 +6,8 @@ import {
   useListWebhooksQuery, useCreateWebhookMutation,
   useToggleWebhookMutation, useDeleteWebhookMutation, useTestWebhookMutation,
   WEBHOOK_EVENTS,
-} from '../api/adminApi';
-import type { WebhookEndpoint } from '../api/adminApi';
+} from '@support/store';
+import type { WebhookEndpoint } from '@support/store';
 import { Modal, ConfirmModal, EmptyState, Field, Btn, PageHeader, useToast } from '../components/shared';
 import { formatRelative } from '@support/utils';
 import { clsx } from 'clsx';

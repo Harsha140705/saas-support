@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -15,6 +15,7 @@ from app.core.security import (
     create_password_reset_token,
     create_refresh_token,
     create_secure_token,
+    decode_email_verification_token,
     decode_password_reset_token,
     decode_token,
     generate_totp_secret,
@@ -38,6 +39,7 @@ from app.schemas.auth import (
     RegisterRequest,
     ResetPasswordRequest,
     UserOut,
+    VerifyEmailRequest,
 )
 from app.schemas.common import ok
 from app.services.email_service import email_service
@@ -117,7 +119,6 @@ async def register(body: RegisterRequest) -> dict:
         )
 
     # Create owner admin user
-    verification_token = create_email_verification_token(str(tenant.id), body.email)
     user = User(
         tenant_id=tenant.id,
         email=body.email,
@@ -126,9 +127,12 @@ async def register(body: RegisterRequest) -> dict:
         role=UserRole.ADMIN,
         status=UserStatus.ACTIVE,
         email_verified=False,
-        email_verification_token=verification_token,
     )
     await user.insert()
+
+    verification_token = create_email_verification_token(str(user.id), body.email)
+    user.email_verification_token = verification_token
+    await user.save()
 
     # Send welcome + verification email
     await email_service.send_welcome_email(
@@ -178,6 +182,11 @@ async def login(body: LoginRequest) -> dict:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is suspended")
     if user.status == UserStatus.INACTIVE:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is inactive")
+    if not user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email before logging in",
+        )
 
     # MFA check
     if user.mfa_enabled:
@@ -311,7 +320,7 @@ async def forgot_password(body: ForgotPasswordRequest) -> dict:
     if user:
         reset_token = create_password_reset_token(str(user.id), user.email)
         user.password_reset_token = reset_token
-        user.password_reset_expires_at = datetime.utcnow()
+        user.password_reset_expires_at = datetime.utcnow() + timedelta(minutes=15)
         await user.save()
         await email_service.send_password_reset_email(
             to_email=user.email,
@@ -334,6 +343,8 @@ async def reset_password(body: ResetPasswordRequest) -> dict:
 
     user = await User.get(payload["sub"])
     if not user or user.password_reset_token != body.token:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired reset token")
+    if user.password_reset_expires_at and user.password_reset_expires_at < datetime.utcnow():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired reset token")
 
     user.password_hash = hash_password(body.new_password)
@@ -382,6 +393,68 @@ async def enable_mfa(body: MfaEnableRequest, current_user: CurrentUser) -> dict:
     await current_user.save()
 
     return ok(None, message="MFA enabled successfully")
+
+
+# ─── POST /auth/verify-email ──────────────────────────────────────────────────
+
+@router.post("/verify-email")
+async def verify_email(body: VerifyEmailRequest) -> dict:
+    """Verify email address using the token from the welcome email."""
+    try:
+        payload = decode_email_verification_token(body.token)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification token",
+        )
+
+    user = await User.get(payload["sub"])
+    if not user or user.email_verification_token != body.token:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification token",
+        )
+
+    user.email_verified = True
+    user.email_verification_token = None
+    user.updated_at = datetime.utcnow()
+    await user.save()
+
+    return ok(None, message="Email verified successfully")
+
+
+# ─── POST /auth/change-password ─────────────────────────────────────────────
+
+@router.post("/change-password")
+async def change_password(body: ChangePasswordRequest, current_user: CurrentUser) -> dict:
+    """Change password for the authenticated user."""
+    if not verify_password(body.current_password, current_user.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+
+    current_user.password_hash = hash_password(body.new_password)
+    current_user.updated_at = datetime.utcnow()
+    await current_user.save()
+
+    return ok(None, message="Password changed successfully")
+
+
+# ─── POST /auth/mfa/disable ───────────────────────────────────────────────────
+
+@router.post("/mfa/disable")
+async def disable_mfa(body: MfaEnableRequest, current_user: CurrentUser) -> dict:
+    """Disable MFA after confirming the current TOTP code."""
+    if not current_user.mfa_enabled or not current_user.mfa_secret:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="MFA is not enabled")
+
+    if not verify_totp(current_user.mfa_secret, body.code):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid MFA code")
+
+    current_user.mfa_enabled = False
+    current_user.mfa_secret = None
+    current_user.updated_at = datetime.utcnow()
+    await current_user.save()
+
+    return ok(None, message="MFA disabled successfully")
 
 
 # ─── GET /auth/me ─────────────────────────────────────────────────────────────

@@ -13,6 +13,7 @@ class AnalyticsExport(Document):
     user_id: PydanticObjectId
     status: str = "pending"  # pending, processing, done, failed
     download_url: Optional[str] = None
+    csv_content: Optional[str] = None
     error_message: Optional[str] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
     completed_at: Optional[datetime] = None

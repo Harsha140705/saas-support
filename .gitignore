@@ -5,6 +5,10 @@ node_modules/
 # Build outputs
 dist/
 build/
+packages/types/src/**/*.js
+packages/types/src/**/*.js.map
+packages/types/src/**/*.d.ts
+packages/types/src/**/*.d.ts.map
 .vite/
 *.tsbuildinfo
 

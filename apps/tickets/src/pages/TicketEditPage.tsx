@@ -6,7 +6,7 @@ import { clsx } from 'clsx';
 import {
   useGetTicketQuery,
   useUpdateTicketMutation,
-} from '../api/ticketsApi';
+} from '@support/store';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { EmptyState } from '../components/shared';
 import { TicketPriority } from '@support/types';

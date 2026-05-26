@@ -9,7 +9,7 @@ import {
   useGetSummaryQuery, useGetVolumeQuery, useGetResponseTimeQuery,
   useGetMtrQuery, useGetSlaComplianceQuery, useGetCsatQuery,
   useGetCategoriesQuery, useGetPeakHoursQuery, useGetAgentPerfQuery,
-} from '../api/analyticsApi';
+} from '@support/store';
 import { Card, ChartTooltip, StatPill, exportCsv, ExportBtn } from '../components/shared';
 import { PeakHoursHeatmap } from '../components/PeakHoursHeatmap';
 import { AgentComparison } from '../components/AgentComparison';

@@ -67,9 +67,9 @@ services:
     environment:
       - MONGODB_URL=mongodb://admin:password@mongodb:27017/saas_support?authSource=admin
       - DATABASE_NAME=saas_support
-      - SECRET_KEY=dev-secret-key-change-in-production
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
       - ENVIRONMENT=development
-      - CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://localhost:3005
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://localhost:3005,http://localhost:3006
       - REDIS_URL=redis://redis:6379/0
     volumes:
       - ./apps/backend:/app
@@ -103,22 +103,6 @@ services:
     networks:
       - saas-support-net
     command: arq app.workers.arq_worker.WorkerSettings
-
-  shell:
-    build:
-      context: ./apps/shell
-      dockerfile: Dockerfile.dev
-    container_name: saas-support-shell
-    restart: unless-stopped
-    ports:
-      - '3000:3000'
-    volumes:
-      - ./apps/shell:/app
-      - /app/node_modules
-    networks:
-      - saas-support-net
-    depends_on:
-      - backend
 
 volumes:
   mongodb_data:

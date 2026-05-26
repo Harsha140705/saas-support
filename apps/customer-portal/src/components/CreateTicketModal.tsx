@@ -3,7 +3,6 @@ import { useForm } from 'react-hook-form';
 import { useCreateTicketMutation } from '@support/store';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@support/store';
-import type { TicketCreateInput } from '@support/types';
 import { X, Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { z } from 'zod';
@@ -28,7 +27,11 @@ export function CreateTicketModal({ onClose }: { onClose: () => void }) {
 
   const onSubmit = async (data: FormType) => {
     try {
-      await createTicket({ data: data as unknown as TicketCreateInput, tenantId: tenantId! }).unwrap();
+      await createTicket({
+        subject: data.subject,
+        description: data.description,
+        priority: data.priority,
+      }).unwrap();
       onClose();
     } catch (err: any) {
       setErrorDetails(err?.data?.detail || 'Failed to submit request');

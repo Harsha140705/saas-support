@@ -7,7 +7,7 @@ import {
   useListBlocksQuery, useCreateBlockMutation, useBulkCreateBlocksMutation,
   useUpdateBlockMutation, useDeleteBlockMutation,
   type Block,
-} from '../api/adminApi';
+} from '@support/store';
 import { Btn, PageHeader, useToast } from '../components/shared';
 import { Plus, Building2, Users, Layers, Mail, Search } from 'lucide-react';
 

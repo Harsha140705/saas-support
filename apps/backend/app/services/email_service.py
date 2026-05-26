@@ -42,7 +42,7 @@ class EmailService:
         html = f"""
         <h2>Welcome, {user_name}!</h2>
         <p>Your <strong>{tenant_name}</strong> support account has been created.</p>
-        <p><a href="http://localhost:3000/verify-email?token={verification_token}">Verify your email</a></p>
+        <p><a href="{settings.FRONTEND_URL}/auth/verify-email?token={verification_token}">Verify your email</a></p>
         """
         await self._send(to_email, subject, html)
 
@@ -51,7 +51,7 @@ class EmailService:
         html = f"""
         <h2>Hello, {user_name}</h2>
         <p>Click below to reset your password (expires in 15 minutes):</p>
-        <p><a href="http://localhost:3000/reset-password?token={reset_token}">Reset Password</a></p>
+        <p><a href="{settings.FRONTEND_URL}/auth/reset-password?token={reset_token}">Reset Password</a></p>
         <p>If you didn't request this, ignore this email.</p>
         """
         await self._send(to_email, subject, html)

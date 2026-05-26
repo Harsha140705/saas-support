@@ -163,6 +163,14 @@ def create_email_verification_token(user_id: str, email: str) -> str:
     return jwt.encode(payload, _get_encode_key(), algorithm=_get_algorithm())
 
 
+def decode_email_verification_token(token: str) -> dict:
+    """Decode an email verification token."""
+    payload = decode_token(token)
+    if payload.get("type") != "email_verification":
+        raise ValueError("Invalid token type")
+    return payload
+
+
 # ─── CSRF / invite tokens ─────────────────────────────────────────────────────
 
 def create_secure_token(length: int = 32) -> str:

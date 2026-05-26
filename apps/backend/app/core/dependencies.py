@@ -77,18 +77,30 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 # ─── Tenant context ───────────────────────────────────────────────────────────
 
 async def get_tenant_context(
+    current_user: CurrentUser,
+    payload: Annotated[dict, Depends(get_token_payload)],
     x_tenant_id: Annotated[Optional[str], Header(alias="X-Tenant-ID")] = None,
-    payload: Annotated[dict, Depends(get_token_payload)] = None,  # type: ignore[assignment]
 ) -> Tenant:
     """
-    Resolve the tenant from X-Tenant-ID header (preferred) or JWT payload.
-    Validates it exists and is active.
+    Resolve tenant from JWT. Super-admins may override via X-Tenant-ID.
+    All other users must match their account tenant (header cannot bypass JWT).
     """
-    tenant_id = x_tenant_id or (payload.get("tenant_id") if payload else None)
-    if not tenant_id:
+    jwt_tenant_id = payload.get("tenant_id") or str(current_user.tenant_id)
+
+    if current_user.role == UserRole.SUPER_ADMIN and x_tenant_id:
+        tenant_id = x_tenant_id
+    else:
+        tenant_id = jwt_tenant_id
+        if x_tenant_id and str(x_tenant_id) != str(tenant_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="X-Tenant-ID does not match your account tenant",
+            )
+
+    if current_user.role != UserRole.SUPER_ADMIN and str(current_user.tenant_id) != str(tenant_id):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Tenant ID is required (X-Tenant-ID header or JWT claim)",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to this tenant",
         )
 
     tenant = await Tenant.get(tenant_id)

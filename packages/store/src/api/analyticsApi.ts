@@ -1,277 +1,149 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-
 import type { RootState } from '../store';
-import type { ApiResponse } from '@support/types';
 
-// ─── Analytics data shapes ─────────────────────────────────────────────────
-
-export interface TicketVolumeDataPoint {
+export interface VolumeSeries {
   date: string;
   created: number;
   resolved: number;
   closed: number;
   reopened: number;
 }
-
-export interface OpenVsResolvedDataPoint {
+export interface ResponseSeries {
   date: string;
-  open: number;
-  resolved: number;
+  avg_first_response_hours: number;
+  median_first_response_hours: number;
+  sla_target_hours: number;
 }
-
-export interface ResponseTimeDataPoint {
+export interface MtrSeries {
   date: string;
-  avgFirstResponseHours: number;
-  medianFirstResponseHours: number;
-  slaTargetHours: number;
+  avg_mtr: number;
+  sla_target_hours: number;
 }
-
-export interface MtrDataPoint {
+export interface SlaCompliance {
+  total_tickets: number;
+  compliant_tickets: number;
+  compliance_rate: number;
+  first_response_compliance: number;
+  resolution_compliance: number;
+  by_priority: unknown[];
+}
+export interface CsatSeries {
   date: string;
-  avgMtr: number; // Mean Time to Resolve in hours
-  slaTargetHours: number;
+  avg_score: number;
+  response_count: number;
 }
-
-export interface SlaComplianceData {
-  totalTickets: number;
-  compliantTickets: number;
-  complianceRate: number;
-  firstResponseCompliance: number;
-  resolutionCompliance: number;
-  byPriority: Array<{
-    priority: string;
-    complianceRate: number;
-    totalTickets: number;
-  }>;
-}
-
-export interface CsatDataPoint {
-  date: string;
-  avgScore: number;
-  responseCount: number;
-}
-
-export interface CategoryDataPoint {
+export interface CategoryItem {
   category: string;
   count: number;
   percent: number;
 }
-
-export interface PeakHoursDataPoint {
+export interface PeakHour {
   hour: number;
-  dayOfWeek: number;
+  day_of_week: number;
   count: number;
-  intensity: number; // 0-1 normalized
+  intensity: number;
+}
+export interface AgentPerf {
+  agent_id: string;
+  agent_name: string;
+  agent_avatar?: string;
+  open_tickets: number;
+  resolved_tickets: number;
+  avg_first_response_hours: number;
+  avg_resolution_hours: number;
+  sla_compliance_rate: number;
+  avg_csat_score: number;
+  breached_tickets: number;
+}
+export interface Summary {
+  total_tickets: number;
+  open_tickets: number;
+  resolved_tickets: number;
+  avg_first_response_hours: number;
+  avg_resolution_hours: number;
+  sla_compliance_rate: number;
+  avg_csat_score: number;
+  csat_response_count: number;
+  reopen_rate: number;
+  change_percents: Record<string, number>;
 }
 
-export interface AgentPerformanceRow {
-  agentId: string;
-  agentName: string;
-  agentAvatar?: string;
-  openTickets: number;
-  resolvedTickets: number;
-  avgFirstResponseHours: number;
-  avgResolutionHours: number;
-  slaComplianceRate: number;
-  avgCsatScore: number;
-  breachedTickets: number;
-}
-
-export interface AnalyticsSummary {
-  period: { from: string; to: string };
-  totalTickets: number;
-  openTickets: number;
-  resolvedTickets: number;
-  avgFirstResponseHours: number;
-  avgResolutionHours: number;
-  slaComplianceRate: number;
-  avgCsatScore: number;
-  csatResponseCount: number;
-  reopenRate: number;
-  topCategory: string;
-  changePercents: {
-    totalTickets: number;
-    avgFirstResponseHours: number;
-    avgResolutionHours: number;
-    slaComplianceRate: number;
-    avgCsatScore: number;
-  };
-}
-
-export interface DateRangeParams {
+type Granularity = 'day' | 'week' | 'month';
+interface DateParams {
   from: string;
   to: string;
-  tenantId: string;
-  granularity?: 'day' | 'week' | 'month';
-  teamId?: string;
-  agentId?: string;
+  granularity?: Granularity;
+  team_id?: string;
+  agent_id?: string;
 }
 
-export interface ExportJobResponse {
-  jobId: string;
-  status: 'pending' | 'processing' | 'done' | 'failed';
-  downloadUrl?: string;
-  estimatedCompleteAt?: string;
-}
+const apiBase =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
+  'http://localhost:8000';
 
 export const analyticsApi = createApi({
   reducerPath: 'analyticsApi',
   baseQuery: fetchBaseQuery({
-    baseUrl: (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api/v1',
+    baseUrl: `${apiBase}/api/v1`,
     prepareHeaders: (headers, { getState }) => {
-      const state = getState() as RootState;
-      const token = state.auth.accessToken;
-      const tenantId = state.auth.tenantId;
-
-      if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
-      }
-      if (tenantId) {
-        headers.set('X-Tenant-ID', tenantId);
-      }
+      const s = getState() as RootState;
+      if (s.auth.accessToken) headers.set('Authorization', `Bearer ${s.auth.accessToken}`);
+      if (s.auth.tenantId) headers.set('X-Tenant-ID', s.auth.tenantId);
       return headers;
     },
   }),
   tagTypes: ['Analytics'],
-  endpoints: (builder) => ({
-    // ─── Summary KPIs ─────────────────────────────────────────────
-    getAnalyticsSummary: builder.query<ApiResponse<AnalyticsSummary>, DateRangeParams>({
-      query: ({ tenantId, from, to, teamId, agentId }) => ({
-        url: '/analytics/summary',
-        params: { tenant_id: tenantId, from, to, team_id: teamId, agent_id: agentId },
-      }),
+  endpoints: (b) => ({
+    getSummary: b.query<{ data: Summary }, { from: string; to: string; team_id?: string }>({
+      query: (p) => ({ url: '/analytics/summary', params: p }),
       providesTags: ['Analytics'],
     }),
-
-    // ─── Ticket volume over time ──────────────────────────────────
-    getTicketVolume: builder.query<ApiResponse<TicketVolumeDataPoint[]>, DateRangeParams>({
-      query: ({ tenantId, from, to, granularity = 'day', teamId }) => ({
-        url: '/analytics/ticket-volume',
-        params: { tenant_id: tenantId, from, to, granularity, team_id: teamId },
-      }),
+    getVolume: b.query<{ data: VolumeSeries[] }, DateParams>({
+      query: (p) => ({ url: '/analytics/ticket-volume', params: p }),
       providesTags: ['Analytics'],
     }),
-
-    // ─── Open vs resolved ─────────────────────────────────────────
-    getOpenVsResolved: builder.query<ApiResponse<OpenVsResolvedDataPoint[]>, DateRangeParams>({
-      query: ({ tenantId, from, to, granularity = 'day' }) => ({
-        url: '/analytics/open-vs-resolved',
-        params: { tenant_id: tenantId, from, to, granularity },
-      }),
+    getResponseTime: b.query<{ data: ResponseSeries[] }, DateParams>({
+      query: (p) => ({ url: '/analytics/response-time', params: p }),
       providesTags: ['Analytics'],
     }),
-
-    // ─── Response time trend ──────────────────────────────────────
-    getResponseTime: builder.query<ApiResponse<ResponseTimeDataPoint[]>, DateRangeParams>({
-      query: ({ tenantId, from, to, granularity = 'day', teamId, agentId }) => ({
-        url: '/analytics/response-time',
-        params: { tenant_id: tenantId, from, to, granularity, team_id: teamId, agent_id: agentId },
-      }),
+    getMtr: b.query<{ data: MtrSeries[] }, DateParams>({
+      query: (p) => ({ url: '/analytics/mean-time-to-resolve', params: p }),
       providesTags: ['Analytics'],
     }),
-
-    // ─── Mean time to resolve ─────────────────────────────────────
-    getMtr: builder.query<ApiResponse<MtrDataPoint[]>, DateRangeParams>({
-      query: ({ tenantId, from, to, granularity = 'week', teamId, agentId }) => ({
-        url: '/analytics/mtr',
-        params: { tenant_id: tenantId, from, to, granularity, team_id: teamId, agent_id: agentId },
-      }),
+    getSlaCompliance: b.query<{ data: SlaCompliance }, { from: string; to: string; team_id?: string }>({
+      query: (p) => ({ url: '/analytics/sla-compliance', params: p }),
       providesTags: ['Analytics'],
     }),
-
-    // ─── SLA compliance ───────────────────────────────────────────
-    getSlaCompliance: builder.query<ApiResponse<SlaComplianceData>, DateRangeParams>({
-      query: ({ tenantId, from, to, teamId }) => ({
-        url: '/analytics/sla-compliance',
-        params: { tenant_id: tenantId, from, to, team_id: teamId },
-      }),
+    getCsat: b.query<{ data: CsatSeries[] }, DateParams>({
+      query: (p) => ({ url: '/analytics/csat', params: p }),
       providesTags: ['Analytics'],
     }),
-
-    // ─── CSAT trend ───────────────────────────────────────────────
-    getCsatTrend: builder.query<ApiResponse<CsatDataPoint[]>, DateRangeParams>({
-      query: ({ tenantId, from, to, granularity = 'week', agentId }) => ({
-        url: '/analytics/csat',
-        params: { tenant_id: tenantId, from, to, granularity, agent_id: agentId },
-      }),
+    getCategories: b.query<{ data: CategoryItem[] }, { from: string; to: string }>({
+      query: (p) => ({ url: '/analytics/categories', params: p }),
       providesTags: ['Analytics'],
     }),
-
-    // ─── Category breakdown ───────────────────────────────────────
-    getCategoryBreakdown: builder.query<ApiResponse<CategoryDataPoint[]>, DateRangeParams>({
-      query: ({ tenantId, from, to }) => ({
-        url: '/analytics/categories',
-        params: { tenant_id: tenantId, from, to },
-      }),
+    getPeakHours: b.query<{ data: PeakHour[] }, { from: string; to: string }>({
+      query: (p) => ({ url: '/analytics/peak-hours', params: p }),
       providesTags: ['Analytics'],
     }),
-
-    // ─── Peak hours heatmap ───────────────────────────────────────
-    getPeakHours: builder.query<ApiResponse<PeakHoursDataPoint[]>, DateRangeParams>({
-      query: ({ tenantId, from, to }) => ({
-        url: '/analytics/peak-hours',
-        params: { tenant_id: tenantId, from, to },
-      }),
-      providesTags: ['Analytics'],
-    }),
-
-    // ─── Agent performance table ──────────────────────────────────
-    getAgentPerformance: builder.query<
-      ApiResponse<AgentPerformanceRow[]>,
-      DateRangeParams & { sortBy?: string; sortOrder?: 'asc' | 'desc' }
+    getAgentPerf: b.query<
+      { data: AgentPerf[] },
+      { from: string; to: string; team_id?: string; sort_by?: string; sort_order?: string }
     >({
-      query: ({ tenantId, from, to, teamId, sortBy = 'resolvedTickets', sortOrder = 'desc' }) => ({
-        url: '/analytics/agent-performance',
-        params: { tenant_id: tenantId, from, to, team_id: teamId, sort_by: sortBy, sort_order: sortOrder },
-      }),
+      query: (p) => ({ url: '/analytics/agent-performance', params: p }),
       providesTags: ['Analytics'],
-    }),
-
-    // ─── Start CSV/PDF export job ─────────────────────────────────
-    startExportJob: builder.mutation<
-      ApiResponse<ExportJobResponse>,
-      DateRangeParams & { format: 'csv' | 'pdf'; reportType: string }
-    >({
-      query: ({ tenantId, from, to, format, reportType, teamId, agentId }) => ({
-        url: '/analytics/export',
-        method: 'POST',
-        body: {
-          tenant_id: tenantId,
-          from,
-          to,
-          format,
-          report_type: reportType,
-          team_id: teamId,
-          agent_id: agentId,
-        },
-      }),
-    }),
-
-    // ─── Poll export job status ───────────────────────────────────
-    getExportJobStatus: builder.query<
-      ApiResponse<ExportJobResponse>,
-      { jobId: string; tenantId: string }
-    >({
-      query: ({ jobId, tenantId }) => ({
-        url: `/analytics/export/${jobId}`,
-        params: { tenant_id: tenantId },
-      }),
     }),
   }),
 });
 
 export const {
-  useGetAnalyticsSummaryQuery,
-  useGetTicketVolumeQuery,
-  useGetOpenVsResolvedQuery,
+  useGetSummaryQuery,
+  useGetVolumeQuery,
   useGetResponseTimeQuery,
   useGetMtrQuery,
   useGetSlaComplianceQuery,
-  useGetCsatTrendQuery,
-  useGetCategoryBreakdownQuery,
+  useGetCsatQuery,
+  useGetCategoriesQuery,
   useGetPeakHoursQuery,
-  useGetAgentPerformanceQuery,
-  useStartExportJobMutation,
-  useGetExportJobStatusQuery,
-  useLazyGetExportJobStatusQuery,
+  useGetAgentPerfQuery,
 } = analyticsApi;

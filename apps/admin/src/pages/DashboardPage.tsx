@@ -4,11 +4,11 @@ import {
   Users, Building2, Layers, Timer, TrendingUp,
   Activity, ShieldCheck, Clock,
 } from 'lucide-react';
-import { useListUsersQuery } from '../api/adminApi';
-import { useListTeamsQuery } from '../api/adminApi';
-import { useListBlocksQuery } from '../api/adminApi';
-import { useListSlaQuery } from '../api/adminApi';
-import { useListAuditQuery } from '../api/adminApi';
+import { useListUsersQuery } from '@support/store';
+import { useListTeamsQuery } from '@support/store';
+import { useListBlocksQuery } from '@support/store';
+import { useListSlaQuery } from '@support/store';
+import { useListAuditQuery } from '@support/store';
 import { KpiCard, RiskBadge } from '../components/shared';
 import { formatRelative } from '@support/utils';
 

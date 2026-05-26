@@ -349,6 +349,34 @@ async def delete_comment(
     return ok(None, message="Comment deleted")
 
 
+# ─── GET /tickets/{ticket_id}/events ─────────────────────────────────────────
+
+@router.get("/{ticket_id}/events")
+async def list_ticket_events(
+    ticket_id: str,
+    tenant: CurrentTenant,
+    current_user: CurrentUser,
+) -> dict:
+    from app.models.ticket_event import TicketEvent
+
+    ticket = await ticket_service.get_or_404(ticket_id, tenant.id)
+    events = await TicketEvent.find(
+        TicketEvent.ticket_id == ticket.id,
+        TicketEvent.tenant_id == tenant.id,
+    ).sort("-created_at").to_list()
+
+    def _event_out(e) -> dict:
+        return {
+            "id": str(e.id),
+            "type": e.type.value,
+            "actor": e.actor,
+            "payload": e.payload,
+            "created_at": e.created_at.isoformat(),
+        }
+
+    return ok([_event_out(e) for e in events])
+
+
 # ─── POST /tickets/{ticket_id}/attachments/presign ────────────────────────────
 
 @router.post("/{ticket_id}/attachments/presign")

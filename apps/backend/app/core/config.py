@@ -47,20 +47,23 @@ class Settings(BaseSettings):
     MFA_TOKEN_EXPIRE_MINUTES: int = 5
 
     # ── CORS ──────────────────────────────────────────────────────────
-    CORS_ORIGINS: List[str] = [
+    FRONTEND_URL: str = "http://localhost:3000"
+
+    CORS_ORIGINS: str | List[str] = [
         "http://localhost:3000",
         "http://localhost:3001",
         "http://localhost:3002",
         "http://localhost:3003",
         "http://localhost:3004",
         "http://localhost:3005",
+        "http://localhost:3006",
     ]
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def parse_cors(cls, v: str | List[str]) -> List[str]:
         if isinstance(v, str):
-            return [origin.strip() for origin in v.split(",")]
+            return [origin.strip() for origin in v.split(",") if origin.strip()]
         return v
 
     # ── AWS S3 ────────────────────────────────────────────────────────
